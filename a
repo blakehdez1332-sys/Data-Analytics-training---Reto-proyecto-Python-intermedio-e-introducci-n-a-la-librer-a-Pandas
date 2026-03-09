@@ -1,0 +1,52 @@
+import pandas as pd
+import numpy as np
+
+# Rutas absolutas solicitadas
+path_ventas = '/workspace/ventas.csv'
+path_inventarios = '/workspace/inventarios.csv'
+path_satisfaccion = '/workspace/satisfaccion.csv'
+
+# Carga de datos
+df_ventas = pd.read_csv(path_ventas)
+df_inventarios = pd.read_csv(path_inventarios)
+df_satisfaccion = pd.read_csv(path_satisfaccion)
+
+# Limpieza de datos: Eliminar nulos
+df_ventas.dropna(inplace=True)
+df_inventarios.dropna(inplace=True)
+df_satisfaccion.dropna(inplace=True)
+
+print("Datos cargados y limpiados exitosamente.")
+# Calcular ingresos totales por transacción
+df_ventas['Ingresos_Totales'] = df_ventas['Cantidad_Vendida'] * df_ventas['Precio_Unitario']
+
+# Ventas totales por tienda
+ventas_por_tienda = df_ventas.groupby('ID_Tienda')['Ingresos_Totales'].sum().reset_index()
+
+print("Resumen de Ventas por Tienda:")
+print(ventas_por_tienda)
+
+# Resumen estadístico
+print("\nEstadísticas descriptivas de las ventas:")
+print(df_ventas['Ingresos_Totales'].describe())
+# Unir ventas e inventarios para comparar unidades vendidas vs stock
+# Sumamos primero las cantidades vendidas por tienda y producto
+ventas_resumen = df_ventas.groupby(['ID_Tienda', 'Producto'])['Cantidad_Vendida'].sum().reset_index()
+
+df_analisis_inv = pd.merge(ventas_resumen, df_inventarios, on=['ID_Tienda', 'Producto'])
+
+# Calcular Rotación: Ventas / Stock Disponible
+df_analisis_inv['Rotacion_Inv'] = df_analisis_inv['Cantidad_Vendida'] / df_analisis_inv['Stock_Disponible']
+
+# Filtrar niveles críticos: Ventas < 10% del stock (Rotación < 0.10)
+tiendas_criticas = df_analisis_inv[df_analisis_inv['Rotacion_Inv'] < 0.10]
+
+print("Tiendas/Productos con rotación crítica (< 10%):")
+print(tiendas_criticas[['ID_Tienda', 'Producto', 'Rotacion_Inv']])
+# Filtrar satisfacción baja (< 60)
+baja_satisfaccion = df_satisfaccion[df_satisfaccion['Satisfacción_Promedio'] < 60]
+
+print("Tiendas con satisfacción crítica:")
+print(baja_satisfaccion)
+
+# Recomendación: Cruzar con ventas para ver si la baja satisfacción afecta el ingreso
